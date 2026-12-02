@@ -558,6 +558,24 @@ dialog::backdrop{background:rgba(10,10,10,.28);-webkit-backdrop-filter:blur(4px)
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
   .tabbar,dialog,.rail{background:var(--surface)}
 }
+
+/* ---- PRECISE FIELDS: iPad/iOS date inputs keep a built-in width and centred text, so they spill into the next field.
+   Strip the native look so they size like every other input, sit left-aligned, and share one height. ---- */
+input[type="date"]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;text-align:left;height:44px;line-height:normal}
+input[type="date"]::-webkit-date-and-time-value{text-align:left;margin:0}
+input[type="date"]::-webkit-calendar-picker-indicator{opacity:.55;cursor:pointer}
+input,select{box-sizing:border-box}
+select{height:44px}
+.row2>*,.filters>*,.rep-controls>*{min-width:0}
+#r-custom{flex:1 1 300px;max-width:380px;min-width:0!important;grid-template-columns:1fr 1fr}
+/* people with access: one tidy row per person, button sized to its label */
+#acc-form{display:flex;flex-wrap:wrap;gap:10px 12px;align-items:flex-end}
+#acc-form .field:first-child{flex:1 1 260px}
+#acc-form .field:last-child{flex:0 0 auto}
+#acc-form .btn{height:44px;padding-inline:22px}
+.acc-list .bal{padding:12px 0}
+.acc-list .bal:first-child{border-top:0}
+@media (max-width:759px){#acc-form .field:last-child{flex:1 1 100%}#acc-form .btn{width:100%}}
 /* RECEIPTS:CSS (from trial/receipt.css) */
 /* Money Tracker - "Scan receipt" styles (trial). Uses the page's colour tokens. */
 .scan-bar{display:grid;gap:10px;padding:10px 12px;border:1.5px dashed var(--line);border-radius:12px;background:var(--surface-2);transition:border-color .2s,background-color .2s}
@@ -750,7 +768,7 @@ dialog::backdrop{background:rgba(10,10,10,.28);-webkit-backdrop-filter:blur(4px)
     <div id="manage-content" class="view"></div>
   </section>
 </main>
-<footer class="wrap app-version">Money Tracker &middot; app 2.2</footer>
+<footer class="wrap app-version">Money Tracker &middot; app 2.3</footer>
 </div>
 </div>
 
@@ -1422,7 +1440,7 @@ function renderManage(){
   </div>
   <div class="card">
     <div class="card-head"><div><h2>People with access</h2><p class="desc">Only these Google accounts can open this dashboard, after signing in with Google. Adding someone also makes them an editor of the Google Sheet, which is what lets them save entries. Every entry shows who added or changed it.</p></div></div>
-    <div>${[S.access.owner].concat(S.access.editors).filter(Boolean).map(e=>`<div class="bal"><div><div class="bal-name">${esc(e)}${isMe(e)?' <span class="chip">you</span>':''}</div><div class="bal-kind">${e===S.access.owner?'Owner':'Can view and edit'}</div></div>${ME.isOwner&&e!==S.access.owner?`<button class="btn sm ghost danger" type="button" data-acc-del="${esc(e)}">Remove</button>`:''}</div>`).join('')}</div>
+    <div class="acc-list">${[S.access.owner].concat(S.access.editors).filter(Boolean).map(e=>`<div class="bal"><div><div class="bal-name">${esc(e)}${isMe(e)?' <span class="chip">you</span>':''}</div><div class="bal-kind">${e===S.access.owner?'Owner':'Can view and edit'}</div></div>${ME.isOwner&&e!==S.access.owner?`<button class="btn sm ghost danger" type="button" data-acc-del="${esc(e)}">Remove</button>`:''}</div>`).join('')}</div>
     ${ME.isOwner?`<form id="acc-form" class="row2" style="margin-top:12px" novalidate><div class="field"><label for="acc-email">Add a Google account</label><input id="acc-email" type="email" inputmode="email" placeholder="name@gmail.com" autocomplete="off"></div><div class="field" style="align-self:end"><button class="btn primary" type="submit" data-save>Give access</button></div></form>`:'<p class="muted" style="font-size:13.5px;margin:12px 0 0">Only the owner can change this list.</p>'}
     <p class="muted" style="font-size:13px;margin:14px 0 0">Currency: IDR. Amounts use Indonesian accounting style: Rp 1.250.000, and (Rp 250.000) for money going out.</p>
   </div>`;
