@@ -609,6 +609,16 @@ select{height:44px}
 .scan-attach-list li,.rcpt-list li{display:flex;align-items:center;gap:8px;min-height:36px}
 .scan-attach-list li span,.rcpt-item-label{flex:1 1 auto;min-width:0}
 .att-thumb{width:32px;height:32px;flex:none;object-fit:cover;border-radius:6px;border:1px solid var(--line);background:var(--surface-2)}
+/* picked images: real previews, tap one to see it full size */
+.scan-attach-list{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px}
+.scan-attach-list li{display:grid;gap:4px;min-height:0;align-items:start}
+.att-prev{display:grid;place-items:center;width:100%;aspect-ratio:3/4;padding:0;margin:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface-2);cursor:zoom-in;color:var(--muted);font-size:12px}
+.att-prev img{width:100%;height:100%;object-fit:cover;object-position:top center;display:block}
+.att-prev:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.att-prev.is-pending{cursor:default}
+.att-meta{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:12px;color:var(--muted);min-width:0}
+.att-meta span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.att-meta .btn{padding-inline:6px}
 .rcpt-item.removing .rcpt-item-label{color:var(--expense);text-decoration:line-through}
 .rcpt-item.removing [data-rcpt-tx]{visibility:hidden}
 .scan-note{margin:0;font-size:13px;color:var(--warn);font-weight:600}
@@ -2149,11 +2159,14 @@ boot();
     if (!list.length) { if (box) box.remove(); return; }
     if (!box) { box = document.createElement('div'); box.className = 'scan-attach'; bar.insertBefore(box, $('.scan-samples', bar)); }
     box.innerHTML = `<div class="scan-attach-head">${RECEIPT_ICON}<b>${list.length} receipt${list.length > 1 ? 's' : ''} attached</b><span>saved with this entry</span></div>
-      <ul class="scan-attach-list">${list.map((r, i) => `<li>${r.pending ? '<span class="att-thumb"></span><span>Preparing\u2026</span>'
-        : `<img class="att-thumb" src="${r.preview}" alt=""><span>${r.mimeType === 'image/png' ? 'PNG' : 'JPG'} \u00b7 ${kb(r.bytes)}</span>`}
-        <button type="button" class="btn ghost sm" data-unattach="${i}" aria-label="Remove receipt ${i + 1}">Remove</button></li>`).join('')}</ul>`;
+      <ul class="scan-attach-list">${list.map((r, i) => `<li>${r.pending ? '<span class="att-prev is-pending"><span>Preparing\u2026</span></span>'
+        : `<button type="button" class="att-prev" data-att-view="${i}" aria-label="Preview receipt ${i + 1}"><img src="${r.preview}" alt=""></button>`}
+        <div class="att-meta"><span>${r.pending ? '' : kb(r.bytes)}</span>
+        <button type="button" class="btn ghost sm" data-unattach="${i}" aria-label="Remove receipt ${i + 1}">Remove</button></div></li>`).join('')}</ul>`;
   }
   document.addEventListener('click', e => {
+    const pv = e.target.closest('[data-att-view]');
+    if (pv) { openAttached(pv.closest('form'), +pv.dataset.attView); return; }
     const b = e.target.closest('[data-unattach]');
     if (b) { const form = b.closest('form'); form._receipts.splice(+b.dataset.unattach, 1); renderAttached(form); return; }
     const rm = e.target.closest('[data-rcpt-rm]');
@@ -2251,17 +2264,28 @@ boot();
     if (!v.open) v.showModal();
     showCurrent();
   }
+  /* Preview images picked for this entry before it is saved; they page like saved receipts. */
+  function openAttached(form, index) {
+    const list = (form && form._receipts) || [];
+    if (!list.length) return;
+    const ids = list.map((r, k) => { const id = 'local:' + k; if (r.preview) pendingPreview[id] = r.preview; else delete pendingPreview[id]; return id; });
+    gal = { txId: '', ids: ids, i: Math.min(index || 0, ids.length - 1) };
+    const v = ensureViewer();
+    $('.rcpt-caption', v).textContent = 'Not saved yet \u00b7 saved with this entry';
+    if (!v.open) v.showModal();
+    showCurrent();
+  }
   function showCurrent() {
     const v = viewer, id = gal.ids[gal.i], img = $('img', v), st = $('.rcpt-state', v), n = gal.ids.length;
     $('#rcpt-title', v).textContent = n > 1 ? 'Receipt ' + (gal.i + 1) + ' of ' + n : 'Receipt';
     v.querySelectorAll('.rcpt-nav').forEach(b => { b.hidden = n < 2; });
-    const open = $('.rcpt-open', v), saved = !/^pending:/.test(id);
+    const open = $('.rcpt-open', v), saved = !/^(pending|local):/.test(id);
     open.hidden = !saved;
     if (saved) open.href = 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/view';
     img.hidden = true; img.classList.remove('zoomed'); st.textContent = 'Loading receipt\u2026';
     const src = imgCache[id] || pendingPreview[id];
     if (src) { img.src = src; img.hidden = false; st.textContent = ''; return; }
-    if (!saved) { st.textContent = 'Still saving this receipt. Try again in a moment.'; return; }
+    if (!saved) { st.textContent = /^local:/.test(id) ? 'Still preparing this image.' : 'Still saving this receipt. Try again in a moment.'; return; }
     google.script.run
       .withSuccessHandler(r => {
         if (r && r.ok) { imgCache[id] = 'data:' + r.data.mimeType + ';base64,' + r.data.data; if (gal.ids[gal.i] === id && v.open) { img.src = imgCache[id]; img.hidden = false; st.textContent = ''; } }
